@@ -65,41 +65,21 @@ async function generate(){
   status.textContent = 'Menghubungkan ke Puter AI...';
 
   try {
-    const image = await puter.ai.txt2img(prompt, true);
+    const image = await window.puter.ai.txt2img(prompt, true);
 
     generated.unshift({
       type: 'image',
-      prompt,
+      prompt: prompt,
       imageUrl: image.src
     });
 
     render();
 
     document.querySelector('#status').textContent =
-      'Tes Puter.js berhasil! Ini gambar contoh.';
+      'Gambar berhasil dibuat!';
 
   } catch(e) {
     status.textContent = 'Gagal: ' + (e.message || 'Terjadi kesalahan.');
-  } finally {
-    const b = document.querySelector('#generate');
-    if(b){
-      b.disabled = false;
-      b.innerHTML = `GENERATE ${mode.toUpperCase()} <span>→</span>`;
-    }
-  }
-}
-
-
-      render();
-
-      document.querySelector('#status').textContent =
-        data.message || 'Gambar berhasil dibuat!';
-    } else {
-      status.textContent = data.message || 'Hasil belum tersedia.';
-    }
-
-  } catch(e) {
-    status.textContent = e.message;
   } finally {
     const b = document.querySelector('#generate');
     if(b){
