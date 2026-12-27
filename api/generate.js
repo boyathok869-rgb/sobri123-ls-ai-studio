@@ -1,4 +1,6 @@
 
+import { InferenceClient } from "@huggingface/inference";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
@@ -9,30 +11,49 @@ export default async function handler(req, res) {
   try {
     const { type, prompt } = req.body || {};
 
-    if (!["image", "video"].includes(type) || !prompt?.trim()) {
+    if (!prompt || !prompt.trim()) {
       return res.status(400).json({
-        message: "Jenis karya atau prompt tidak valid."
+        message: "Prompt tidak boleh kosong."
       });
     }
 
-    const providerUrl =
-      type === "image"
-        ? process.env.IMAGE_PROVIDER_URL
-        : process.env.VIDEO_PROVIDER_URL;
-
-    if (!providerUrl) {
-      return res.status(503).json({
-        message: `Generator ${type === "image" ? "gambar" : "video"} belum dihubungkan ke penyedia AI.`
+    if (type !== "image") {
+      return res.status(400).json({
+        message: "Saat ini generator video belum tersedia."
       });
     }
 
-    return res.status(501).json({
-      message: "Penyedia AI sudah dikonfigurasi, tetapi integrasi khusus penyedia belum dibuat."
+    if (!process.env.HF_TOKEN) {
+      return res.status(500).json({
+        message: "HF_TOKEN belum ditemukan."
+      });
+    }
+
+    const client = new InferenceClient(process.env.HF_TOKEN);
+
+    const image = await client.textToImage({
+      provider: "auto",
+      model: "black-forest-labs/FLUX.1-dev",
+      inputs: prompt
+    });
+
+    const buffer = Buffer.from(
+      await image.arrayBuffer()
+    );
+
+    const imageUrl =
+      "data:image/png;base64," + buffer.toString("base64");
+
+    return res.status(200).json({
+      message: "Gambar berhasil dibuat!",
+      imageUrl: imageUrl
     });
 
   } catch (error) {
+    console.error("Hugging Face error:", error);
+
     return res.status(500).json({
-      message: "Terjadi kesalahan pada server."
+      message: "Gagal membuat gambar. Periksa kredit dan konfigurasi Hugging Face."
     });
   }
 }
