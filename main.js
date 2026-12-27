@@ -44,43 +44,51 @@ ${generated.length ? generated.map(x => `
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 async function generate(){
+
+async function generate(){
   const prompt = document.querySelector('#prompt').value.trim();
   const status = document.querySelector('#status');
   const btn = document.querySelector('#generate');
-  const ratio = document.querySelector('#ratio').value;
 
   if(!prompt){
     status.textContent = 'Tulis deskripsi terlebih dahulu.';
     return;
   }
 
+  if(!window.puter){
+    status.textContent = 'Puter.js belum berhasil dimuat. Muat ulang halaman.';
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = 'MEMPROSES...';
-  status.textContent = 'Sedang membuat gambar dengan AI...';
+  status.textContent = 'Menghubungkan ke Puter AI...';
 
   try {
-    const res = await fetch('/api/generate', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        type: mode,
-        prompt,
-        ratio
-      })
+    const image = await puter.ai.txt2img(prompt, true);
+
+    generated.unshift({
+      type: 'image',
+      prompt,
+      imageUrl: image.src
     });
 
-    const data = await res.json();
+    render();
 
-    if(!res.ok){
-      throw new Error(data.message || 'Gagal membuat gambar.');
+    document.querySelector('#status').textContent =
+      'Tes Puter.js berhasil! Ini gambar contoh.';
+
+  } catch(e) {
+    status.textContent = 'Gagal: ' + (e.message || 'Terjadi kesalahan.');
+  } finally {
+    const b = document.querySelector('#generate');
+    if(b){
+      b.disabled = false;
+      b.innerHTML = `GENERATE ${mode.toUpperCase()} <span>→</span>`;
     }
+  }
+}
 
-    if(data.imageUrl){
-      generated.unshift({
-        type: mode,
-        prompt,
-        imageUrl: data.imageUrl
-      });
 
       render();
 
