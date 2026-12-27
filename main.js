@@ -18,7 +18,20 @@ function render(){
    <button class="gold-btn" id="generate">GENERATE ${mode.toUpperCase()} <span>→</span></button>
    <p class="notice" id="status">Mode demo aktif. Hubungkan penyedia AI untuk membuat hasil sungguhan.</p>
   </section>
-  <section class="result"><div class="section-head"><div><p class="eyebrow">YOUR CREATIONS</p><h2>Hasil karya</h2></div><span class="count">${generated.length} item</span></div><div id="gallery" class="gallery">${generated.length?generated.map(x=>`<article class="tile"><div class="tile-art">${x.type==='image'?'✦':'▶'}</div><p>${escapeHtml(x.prompt)}</p><small>${x.type.toUpperCase()} · DEMO</small></article>`).join(''):'<div class="empty">Hasil karyamu akan tampil di sini.</div>'}</div></section>
+  <section class="result"><div class="section-head"><div><p class="eyebrow">YOUR CREATIONS</p><h2>Hasil karya</h2></div><span class="count">${generated.length} item</span></div>
+<div id="gallery" class="gallery">
+${generated.length ? generated.map(x => `
+  <article class="tile">
+    ${x.imageUrl
+      ? `<img src="${x.imageUrl}" alt="${escapeHtml(x.prompt)}" style="width:100%;height:auto;border-radius:12px;">`
+      : `<div class="tile-art">${x.type === 'image' ? '✦' : '▶'}</div>`
+    }
+    <p>${escapeHtml(x.prompt)}</p>
+    <small>${x.type.toUpperCase()}${x.imageUrl ? ' · AI GENERATED' : ' · DEMO'}</small>
+  </article>
+`).join('') : '<div class="empty">Hasil karyamu akan tampil di sini.</div>'}
+</div>
+</section>
   <footer>© ${new Date().getFullYear()} LS AI STUDIO · Built for creators</footer>
  </main>
  <div class="modal hidden" id="modal"><div class="modal-card"><button class="close" id="close">×</button><p class="eyebrow">ACCOUNT</p><h2>Masuk ke studio</h2><p class="muted">Form ini adalah tampilan awal. Aktifkan Firebase Authentication sebelum digunakan sebagai login sungguhan.</p><input id="email" type="email" placeholder="Email"/><input id="password" type="password" placeholder="Password"/><button class="gold-btn" id="demoLogin">Lanjutkan mode demo</button></div></div>`;
