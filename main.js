@@ -47,20 +47,16 @@ function render() {
       <section class="workspace">
         <div class="tabs">
           <button class="${mode === 'image' ? 'active' : ''}"
-            data-mode="image">
-            ✦ AI IMAGE
-          </button>
+            data-mode="image">✦ AI IMAGE</button>
 
           <button class="${mode === 'video' ? 'active' : ''}"
-            data-mode="video">
-            ▶ AI VIDEO
-          </button>
+            data-mode="video">▶ AI VIDEO</button>
         </div>
 
         <label for="prompt">DESKRIPSI KARYA</label>
 
         <textarea id="prompt"
-          placeholder="Contoh: studio musik mewah, pencahayaan emas sinematik, photorealistic..."
+          placeholder="Contoh: studio musik mewah, pencahayaan emas sinematik..."
         ></textarea>
 
         <div class="controls">
@@ -94,7 +90,7 @@ function render() {
         <div id="gallery" class="gallery">
           ${
             generated.length
-              ? generated.map(item => `
+              ? generated.map((item, index) => `
                 <article class="tile">
                   <img
                     src="${escapeHtml(item.imageUrl)}"
@@ -104,6 +100,14 @@ function render() {
 
                   <p>${escapeHtml(item.prompt)}</p>
                   <small>AI IMAGE · PUTER.JS</small>
+
+                  <button
+                    class="gold-btn download-btn"
+                    data-download="${index}"
+                    style="margin-top:12px;"
+                  >
+                    DOWNLOAD GAMBAR ↓
+                  </button>
                 </article>
               `).join('')
               : '<div class="empty">Hasil karyamu akan tampil di sini.</div>'
@@ -123,14 +127,10 @@ function render() {
         <p class="eyebrow">ACCOUNT</p>
         <h2>Masuk ke studio</h2>
 
-        <p class="muted">
-          Login demo sementara.
-        </p>
+        <p class="muted">Login demo sementara.</p>
 
         <input id="email" type="email" placeholder="Email"/>
-
-        <input id="password" type="password"
-          placeholder="Password"/>
+        <input id="password" type="password" placeholder="Password"/>
 
         <button class="gold-btn" id="demoLogin">
           Lanjutkan mode demo
@@ -147,6 +147,12 @@ function render() {
   });
 
   document.querySelector('#generate').onclick = generate;
+
+  document.querySelectorAll('[data-download]').forEach(button => {
+    button.onclick = () => {
+      downloadImage(Number(button.dataset.download));
+    };
+  });
 
   document.querySelector('#authBtn').onclick = () => {
     if (currentUser) {
@@ -192,14 +198,13 @@ async function generate() {
 
   if (!window.puter || !window.puter.ai) {
     status.textContent =
-      'Puter.js belum berhasil dimuat. Periksa koneksi internet lalu muat ulang halaman.';
+      'Puter.js belum berhasil dimuat. Periksa koneksi internet.';
     return;
   }
 
   btn.disabled = true;
   btn.textContent = 'MEMBUAT GAMBAR...';
-  status.textContent =
-    'AI sedang membuat gambar. Mohon tunggu...';
+  status.textContent = 'AI sedang membuat gambar. Mohon tunggu...';
 
   try {
     const image = await window.puter.ai.txt2img(prompt, false);
@@ -210,14 +215,14 @@ async function generate() {
 
     generated.unshift({
       type: 'image',
-      prompt: prompt,
+      prompt,
       imageUrl: image.src
     });
 
     render();
 
     document.querySelector('#status').textContent =
-      'Gambar berhasil diterima dan ditampilkan!';
+      'Gambar berhasil dibuat! Kamu bisa mengunduhnya sekarang.';
 
   } catch (error) {
     status.textContent =
@@ -230,14 +235,55 @@ async function generate() {
   }
 }
 
+async function downloadImage(index) {
+  const item = generated[index];
+
+  if (!item) return;
+
+  const button = document.querySelector(
+    `[data-download="${index}"]`
+  );
+
+  try {
+    button.disabled = true;
+    button.textContent = 'MENYIAPKAN DOWNLOAD...';
+
+    const response = await fetch(item.imageUrl);
+
+    if (!response.ok) {
+      throw new Error('Gambar tidak bisa diunduh.');
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `LS-AI-STUDIO-${Date.now()}.png`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+
+    button.textContent = 'DOWNLOAD BERHASIL ✓';
+
+  } catch (error) {
+    window.open(item.imageUrl, '_blank');
+
+    button.textContent = 'BUKA GAMBAR';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js')
-      .catch(error => {
-        console.log('Service Worker:', error);
-      });
+      .catch(error => console.log(error));
   });
 }
