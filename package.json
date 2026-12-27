@@ -1,9 +1,18 @@
+
 {
   "name": "ls-ai-studio",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {"dev":"vite --host 0.0.0.0","server":"node server/index.js","build":"vite build","preview":"vite preview --host 0.0.0.0"},
-  "dependencies": {"vite":"^6.0.5"},
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "server": "node server/index.js",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "vite": "^6.0.5",
+    "@huggingface/inference": "^4.0.0"
+  },
   "devDependencies": {}
 }
