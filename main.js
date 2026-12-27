@@ -66,6 +66,16 @@ function render() {
               <option value="puter">Puter.js AI Image</option>
             </select>
           </div>
+
+          <div>
+            <label for="ratio">RASIO GAMBAR</label>
+            <select id="ratio">
+              <option value="1:1">1:1 — Persegi</option>
+              <option value="16:9">16:9 — YouTube</option>
+              <option value="9:16">9:16 — TikTok / Shorts</option>
+              <option value="4:5">4:5 — Instagram</option>
+            </select>
+          </div>
         </div>
 
         <button class="gold-btn" id="generate">
@@ -73,7 +83,7 @@ function render() {
         </button>
 
         <p class="notice" id="status">
-          Masukkan deskripsi untuk mulai membuat gambar.
+          Pilih rasio dan masukkan deskripsi untuk membuat gambar.
         </p>
       </section>
 
@@ -99,7 +109,7 @@ function render() {
                   />
 
                   <p>${escapeHtml(item.prompt)}</p>
-                  <small>AI IMAGE · PUTER.JS</small>
+                  <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
 
                   <button
                     class="gold-btn download-btn"
@@ -126,7 +136,6 @@ function render() {
 
         <p class="eyebrow">ACCOUNT</p>
         <h2>Masuk ke studio</h2>
-
         <p class="muted">Login demo sementara.</p>
 
         <input id="email" type="email" placeholder="Email"/>
@@ -182,6 +191,7 @@ function render() {
 
 async function generate() {
   const prompt = document.querySelector('#prompt').value.trim();
+  const ratio = document.querySelector('#ratio').value;
   const status = document.querySelector('#status');
   const btn = document.querySelector('#generate');
 
@@ -204,10 +214,13 @@ async function generate() {
 
   btn.disabled = true;
   btn.textContent = 'MEMBUAT GAMBAR...';
-  status.textContent = 'AI sedang membuat gambar. Mohon tunggu...';
+  status.textContent =
+    `AI sedang membuat gambar dengan rasio ${ratio}. Mohon tunggu...`;
 
   try {
-    const image = await window.puter.ai.txt2img(prompt, false);
+    const image = await window.puter.ai.txt2img(prompt, {
+      aspect_ratio: ratio
+    });
 
     if (!image || !image.src) {
       throw new Error('Gambar tidak berhasil diterima dari Puter.js.');
@@ -216,13 +229,14 @@ async function generate() {
     generated.unshift({
       type: 'image',
       prompt,
+      ratio,
       imageUrl: image.src
     });
 
     render();
 
     document.querySelector('#status').textContent =
-      'Gambar berhasil dibuat! Kamu bisa mengunduhnya sekarang.';
+      `Berhasil! Gambar dibuat dengan rasio ${ratio}.`;
 
   } catch (error) {
     status.textContent =
@@ -265,13 +279,12 @@ async function downloadImage(index) {
     link.click();
     link.remove();
 
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     button.textContent = 'DOWNLOAD BERHASIL ✓';
 
   } catch (error) {
     window.open(item.imageUrl, '_blank');
-
     button.textContent = 'BUKA GAMBAR';
   } finally {
     button.disabled = false;
