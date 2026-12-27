@@ -176,6 +176,7 @@ function render() {
   };
 }
 
+ 
 async function generate() {
   const prompt = document.querySelector('#prompt').value.trim();
   const status = document.querySelector('#status');
@@ -188,7 +189,7 @@ async function generate() {
 
   if (mode === 'video') {
     status.textContent =
-      'Generator video belum tersedia. Saat ini kita sedang menguji AI Image.';
+      'Generator video belum tersedia. Saat ini hanya AI Image.';
     return;
   }
 
@@ -199,14 +200,15 @@ async function generate() {
   }
 
   btn.disabled = true;
-  btn.textContent = 'MEMPROSES...';
-  status.textContent = 'Menghubungkan ke Puter.js...';
+  btn.textContent = 'MEMBUAT GAMBAR...';
+  status.textContent = 'AI sedang membuat gambar berdasarkan prompt...';
 
   try {
-    const image = await window.puter.ai.txt2img(prompt, true);
+    // FALSE = GENERASI GAMBAR SUNGGUHAN, BUKAN MODE TEST
+    const image = await window.puter.ai.txt2img(prompt, false);
 
     if (!image || !image.src) {
-      throw new Error('Puter.js tidak mengembalikan gambar.');
+      throw new Error('Gambar tidak berhasil diterima dari Puter.js.');
     }
 
     generated.unshift({
@@ -218,12 +220,13 @@ async function generate() {
     render();
 
     document.querySelector('#status').textContent =
-      'Tes Puter.js berhasil! Gambar contoh berhasil ditampilkan.';
+      'Berhasil! Gambar AI telah dibuat berdasarkan prompt Anda.';
 
   } catch (error) {
     status.textContent =
-      'Gagal menghubungkan Puter.js: ' +
+      'Gagal membuat gambar: ' +
       (error.message || 'Terjadi kesalahan.');
+
   } finally {
     const newButton = document.querySelector('#generate');
 
