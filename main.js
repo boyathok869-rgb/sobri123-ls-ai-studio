@@ -6,6 +6,7 @@ const app = document.querySelector('#app');
 let mode = 'image';
 let currentUser = null;
 let generated = [];
+let db;
 
 const icon = `<span class="brand-mark">LS</span>`;
 
@@ -17,6 +18,51 @@ function escapeHtml(value) {
     '"': '&quot;',
     "'": '&#39;'
   }[char]));
+}
+
+// DATABASE RIWAYAT GAMBAR
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('LS_AI_STUDIO_DB', 1);
+
+    request.onupgradeneeded = event => {
+      const database = event.target.result;
+
+      if (!database.objectStoreNames.contains('images')) {
+        database.createObjectStore('images', {
+          keyPath: 'id'
+        });
+      }
+    };
+
+    request.onsuccess = () => {
+      db = request.result;
+      resolve(db);
+    };
+
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function saveImage(item) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('images', 'readwrite');
+
+    transaction.objectStore('images').put(item);
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+function loadImages() {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('images', 'readonly');
+    const request = transaction.objectStore('images').getAll();
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
 }
 
 function render() {
@@ -83,7 +129,7 @@ function render() {
         </button>
 
         <p class="notice" id="status">
-          Pilih rasio dan masukkan deskripsi untuk membuat gambar.
+          Riwayat gambar tersimpan di perangkat ini.
         </p>
       </section>
 
@@ -91,7 +137,7 @@ function render() {
         <div class="section-head">
           <div>
             <p class="eyebrow">YOUR CREATIONS</p>
-            <h2>Hasil karya</h2>
+            <h2>Riwayat gambar</h2>
           </div>
 
           <span class="count">${generated.length} item</span>
@@ -109,7 +155,9 @@ function render() {
                   />
 
                   <p>${escapeHtml(item.prompt)}</p>
-                  <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
+                  <small>
+                    AI IMAGE · ${escapeHtml(item.ratio)}
+                  </small>
 
                   <button
                     class="gold-btn download-btn"
@@ -120,7 +168,7 @@ function render() {
                   </button>
                 </article>
               `).join('')
-              : '<div class="empty">Hasil karyamu akan tampil di sini.</div>'
+              : '<div class="empty">Belum ada riwayat gambar.</div>'
           }
         </div>
       </section>
@@ -201,21 +249,18 @@ async function generate() {
   }
 
   if (mode === 'video') {
-    status.textContent =
-      'AI Video belum tersedia. Saat ini kita sedang mengembangkan AI Image.';
+    status.textContent = 'AI Video belum tersedia.';
     return;
   }
 
   if (!window.puter || !window.puter.ai) {
-    status.textContent =
-      'Puter.js belum berhasil dimuat. Periksa koneksi internet.';
+    status.textContent = 'Puter.js belum berhasil dimuat.';
     return;
   }
 
   btn.disabled = true;
   btn.textContent = 'MEMBUAT GAMBAR...';
-  status.textContent =
-    `AI sedang membuat gambar dengan rasio ${ratio}. Mohon tunggu...`;
+  status.textContent = 'AI sedang membuat gambar...';
 
   try {
     const image = await window.puter.ai.txt2img(prompt, {
@@ -223,24 +268,45 @@ async function generate() {
     });
 
     if (!image || !image.src) {
-      throw new Error('Gambar tidak berhasil diterima dari Puter.js.');
+      throw new Error('Gambar tidak berhasil diterima.');
     }
 
-    generated.unshift({
-      type: 'image',
+    const item = {
+      id: Date.now(),
       prompt,
       ratio,
-      imageUrl: image.src
+      imageUrl: image.src,
+      blob: null
+    };
+
+    // Simpan file gambar jika browser mengizinkan aksesnya.
+    try {
+      const response = await fetch(image.src);
+
+      if (response.ok) {
+        item.blob = await response.blob();
+      }
+    } catch (error) {
+      console.log('Gambar disimpan sebagai URL:', error);
+    }
+
+    await saveImage(item);
+
+    generated.unshift({
+      ...item,
+      imageUrl: item.blob
+        ? URL.createObjectURL(item.blob)
+        : item.imageUrl
     });
 
     render();
 
     document.querySelector('#status').textContent =
-      `Berhasil! Gambar dibuat dengan rasio ${ratio}.`;
+      'Gambar berhasil dibuat dan riwayat telah disimpan!';
 
   } catch (error) {
     status.textContent =
-      'Gagal membuat gambar: ' +
+      'Gagal membuat atau menyimpan gambar: ' +
       (error.message || 'Terjadi kesalahan.');
 
     btn.disabled = false;
@@ -291,7 +357,37 @@ async function downloadImage(index) {
   }
 }
 
-render();
+async function initialize() {
+  render();
+
+  try {
+    await openDatabase();
+
+    const savedImages = await loadImages();
+
+    generated = savedImages
+      .sort((a, b) => b.id - a.id)
+      .map(item => ({
+        ...item,
+        imageUrl: item.blob
+          ? URL.createObjectURL(item.blob)
+          : item.imageUrl
+      }));
+
+    render();
+
+    document.querySelector('#status').textContent =
+      'Riwayat gambar berhasil dimuat dari penyimpanan perangkat.';
+
+  } catch (error) {
+    console.error('Database error:', error);
+
+    document.querySelector('#status').textContent =
+      'Penyimpanan riwayat tidak tersedia di browser ini.';
+  }
+}
+
+initialize();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
