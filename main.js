@@ -42,18 +42,64 @@ ${generated.length ? generated.map(x => `
  document.querySelector('#demoLogin').onclick=()=>{const email=document.querySelector('#email').value.trim();if(!email){alert('Masukkan email untuk mode demo.');return;}currentUser=email;render()};
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
 async function generate(){
- const prompt=document.querySelector('#prompt').value.trim(), status=document.querySelector('#status'), btn=document.querySelector('#generate');
- if(!prompt){status.textContent='Tulis deskripsi terlebih dahulu.';return;}
- btn.disabled=true;btn.textContent='MEMPROSES...';
- try{
-  const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:mode,prompt,ratio:document.querySelector('#ratio').value})});
-  const data=await res.json();
-  if(!res.ok) throw new Error(data.message||'Layanan AI belum dikonfigurasi.');
-  status.textContent=data.message||'Permintaan diterima.';
-  if(data.demo){generated.unshift({type:mode,prompt});render();}
- }catch(e){status.textContent=e.message;}
- finally{const b=document.querySelector('#generate');if(b){b.disabled=false;b.innerHTML=`GENERATE ${mode.toUpperCase()} <span>→</span>`;}}
+  const prompt = document.querySelector('#prompt').value.trim();
+  const status = document.querySelector('#status');
+  const btn = document.querySelector('#generate');
+  const ratio = document.querySelector('#ratio').value;
+
+  if(!prompt){
+    status.textContent = 'Tulis deskripsi terlebih dahulu.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'MEMPROSES...';
+  status.textContent = 'Sedang membuat gambar dengan AI...';
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        type: mode,
+        prompt,
+        ratio
+      })
+    });
+
+    const data = await res.json();
+
+    if(!res.ok){
+      throw new Error(data.message || 'Gagal membuat gambar.');
+    }
+
+    if(data.imageUrl){
+      generated.unshift({
+        type: mode,
+        prompt,
+        imageUrl: data.imageUrl
+      });
+
+      render();
+
+      document.querySelector('#status').textContent =
+        data.message || 'Gambar berhasil dibuat!';
+    } else {
+      status.textContent = data.message || 'Hasil belum tersedia.';
+    }
+
+  } catch(e) {
+    status.textContent = e.message;
+  } finally {
+    const b = document.querySelector('#generate');
+    if(b){
+      b.disabled = false;
+      b.innerHTML = `GENERATE ${mode.toUpperCase()} <span>→</span>`;
+    }
+  }
 }
+
 render();
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
