@@ -283,6 +283,11 @@ function render() {
       </footer>
     </main>
 
+<div class="image-viewer hidden" id="imageViewer">
+  <button class="close" id="closeViewer">×</button>
+  <img id="zoomedImage" src="" alt="Gambar diperbesar"/>
+</div>
+
     <div class="modal hidden" id="modal">
       <div class="modal-card">
         <button class="close" id="close">×</button>
@@ -332,6 +337,20 @@ function render() {
     };
   });
 
+  // ZOOM GAMBAR
+  document.querySelectorAll('.tile img').forEach(img => {
+    img.style.cursor = 'zoom-in';
+
+    img.onclick = () => {
+      document.querySelector('#zoomedImage').src = img.src;
+      document.querySelector('#imageViewer').classList.remove('hidden');
+    };
+  });
+
+  document.querySelector('#closeViewer').onclick = () => {
+    document.querySelector('#imageViewer').classList.add('hidden');
+  };
+  
   // FILTER GAMBAR
   document.querySelector('#showAll').onclick = () => {
     favoriteFilter = 'all';
