@@ -20,7 +20,7 @@ function escapeHtml(value) {
   }[char]));
 }
 
-// DATABASE RIWAYAT GAMBAR
+// DATABASE
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('LS_AI_STUDIO_DB', 1);
@@ -50,7 +50,7 @@ function saveImage(item) {
 
     transaction.objectStore('images').put(item);
 
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
 }
@@ -62,6 +62,30 @@ function loadImages() {
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  });
+}
+
+// HAPUS SATU GAMBAR
+function removeImageFromDatabase(id) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('images', 'readwrite');
+
+    transaction.objectStore('images').delete(id);
+
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+// HAPUS SEMUA GAMBAR
+function clearImageDatabase() {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('images', 'readwrite');
+
+    transaction.objectStore('images').clear();
+
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
   });
 }
 
@@ -129,7 +153,7 @@ function render() {
         </button>
 
         <p class="notice" id="status">
-          Riwayat gambar tersimpan di perangkat ini.
+          Siap membuat karya baru.
         </p>
       </section>
 
@@ -143,6 +167,15 @@ function render() {
           <span class="count">${generated.length} item</span>
         </div>
 
+        ${
+          generated.length
+            ? `<button class="ghost" id="clearAll"
+                style="margin-bottom:16px;">
+                HAPUS SEMUA RIWAYAT
+              </button>`
+            : ''
+        }
+
         <div id="gallery" class="gallery">
           ${
             generated.length
@@ -155,6 +188,7 @@ function render() {
                   />
 
                   <p>${escapeHtml(item.prompt)}</p>
+
                   <small>
                     AI IMAGE · ${escapeHtml(item.ratio)}
                   </small>
@@ -165,6 +199,14 @@ function render() {
                     style="margin-top:12px;"
                   >
                     DOWNLOAD GAMBAR ↓
+                  </button>
+
+                  <button
+                    class="ghost delete-btn"
+                    data-delete="${item.id}"
+                    style="margin-top:8px;"
+                  >
+                    HAPUS GAMBAR
                   </button>
                 </article>
               `).join('')
@@ -211,6 +253,18 @@ function render() {
     };
   });
 
+  document.querySelectorAll('[data-delete]').forEach(button => {
+    button.onclick = () => {
+      deleteImage(Number(button.dataset.delete));
+    };
+  });
+
+  const clearButton = document.querySelector('#clearAll');
+
+  if (clearButton) {
+    clearButton.onclick = clearAllImages;
+  }
+
   document.querySelector('#authBtn').onclick = () => {
     if (currentUser) {
       currentUser = null;
@@ -237,6 +291,7 @@ function render() {
   };
 }
 
+// GENERATE IMAGE
 async function generate() {
   const prompt = document.querySelector('#prompt').value.trim();
   const ratio = document.querySelector('#ratio').value;
@@ -279,7 +334,6 @@ async function generate() {
       blob: null
     };
 
-    // Simpan file gambar jika browser mengizinkan aksesnya.
     try {
       const response = await fetch(image.src);
 
@@ -287,7 +341,7 @@ async function generate() {
         item.blob = await response.blob();
       }
     } catch (error) {
-      console.log('Gambar disimpan sebagai URL:', error);
+      console.log('Penyimpanan file lokal tidak tersedia:', error);
     }
 
     await saveImage(item);
@@ -302,11 +356,11 @@ async function generate() {
     render();
 
     document.querySelector('#status').textContent =
-      'Gambar berhasil dibuat dan riwayat telah disimpan!';
+      'Gambar berhasil dibuat dan disimpan!';
 
   } catch (error) {
     status.textContent =
-      'Gagal membuat atau menyimpan gambar: ' +
+      'Gagal membuat gambar: ' +
       (error.message || 'Terjadi kesalahan.');
 
     btn.disabled = false;
@@ -315,6 +369,7 @@ async function generate() {
   }
 }
 
+// DOWNLOAD IMAGE
 async function downloadImage(index) {
   const item = generated[index];
 
@@ -357,6 +412,64 @@ async function downloadImage(index) {
   }
 }
 
+// HAPUS SATU GAMBAR
+async function deleteImage(id) {
+  const item = generated.find(image => image.id === id);
+
+  if (!item) return;
+
+  if (!confirm('Yakin ingin menghapus gambar ini?')) {
+    return;
+  }
+
+  try {
+    await removeImageFromDatabase(id);
+
+    if (item.blob && item.imageUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(item.imageUrl);
+    }
+
+    generated = generated.filter(image => image.id !== id);
+
+    render();
+    document.querySelector('#status').textContent =
+      'Gambar berhasil dihapus dari riwayat.';
+
+  } catch (error) {
+    alert('Gagal menghapus gambar.');
+  }
+}
+
+// HAPUS SEMUA RIWAYAT
+async function clearAllImages() {
+  if (!generated.length) return;
+
+  if (!confirm('Yakin ingin menghapus SEMUA riwayat gambar?')) {
+    return;
+  }
+
+  try {
+    await clearImageDatabase();
+
+    generated.forEach(item => {
+      if (item.blob && item.imageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(item.imageUrl);
+      }
+    });
+
+    generated = [];
+
+    render();
+
+    document.querySelector('#status').textContent =
+      'Semua riwayat gambar berhasil dihapus.';
+
+  } catch (error) {
+    alert('Gagal menghapus semua riwayat.');
+  }
+}
+
+// INITIALIZE
 async function initialize() {
   render();
 
@@ -377,13 +490,13 @@ async function initialize() {
     render();
 
     document.querySelector('#status').textContent =
-      'Riwayat gambar berhasil dimuat dari penyimpanan perangkat.';
+      'Riwayat gambar berhasil dimuat.';
 
   } catch (error) {
     console.error('Database error:', error);
 
     document.querySelector('#status').textContent =
-      'Penyimpanan riwayat tidak tersedia di browser ini.';
+      'Penyimpanan riwayat tidak tersedia.';
   }
 }
 
