@@ -36,3 +36,16 @@
   border: none;
   cursor: pointer;
 }
+
+.result-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  cursor: zoom-in;
+  object-fit: contain;
+}
+
+.image-viewer {
+  cursor: zoom-out;
+}
