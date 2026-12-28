@@ -7,6 +7,7 @@ let mode = 'image';
 let currentUser = null;
 let generated = [];
 let db;
+let favoriteFilter = 'all';
 
 const icon = `<span class="brand-mark">LS</span>`;
 
@@ -29,9 +30,7 @@ function openDatabase() {
       const database = event.target.result;
 
       if (!database.objectStoreNames.contains('images')) {
-        database.createObjectStore('images', {
-          keyPath: 'id'
-        });
+        database.createObjectStore('images', { keyPath: 'id' });
       }
     };
 
@@ -47,9 +46,7 @@ function openDatabase() {
 function saveImage(item) {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('images', 'readwrite');
-
     transaction.objectStore('images').put(item);
-
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
@@ -59,37 +56,55 @@ function loadImages() {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('images', 'readonly');
     const request = transaction.objectStore('images').getAll();
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-// HAPUS SATU GAMBAR
 function removeImageFromDatabase(id) {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('images', 'readwrite');
-
     transaction.objectStore('images').delete(id);
-
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
 }
 
-// HAPUS SEMUA GAMBAR
 function clearImageDatabase() {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('images', 'readwrite');
-
     transaction.objectStore('images').clear();
-
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
 }
 
+// FAVORIT
+async function toggleFavorite(id) {
+  const item = generated.find(image => image.id === id);
+  if (!item) return;
+
+  item.favorite = !item.favorite;
+
+  try {
+    await saveImage(item);
+    render();
+
+    document.querySelector('#status').textContent =
+      item.favorite
+        ? 'Gambar berhasil ditambahkan ke favorit ⭐'
+        : 'Gambar dihapus dari favorit.';
+  } catch (error) {
+    item.favorite = !item.favorite;
+    alert('Gagal menyimpan favorit.');
+  }
+}
+
 function render() {
+  const displayedImages = favoriteFilter === 'favorites'
+    ? generated.filter(item => item.favorite)
+    : generated;
+
   app.innerHTML = `
     <header class="topbar">
       <div class="brand">
@@ -167,6 +182,14 @@ function render() {
           <span class="count">${generated.length} item</span>
         </div>
 
+        <div class="tabs" style="margin-bottom:16px;">
+          <button class="${favoriteFilter === 'all' ? 'active' : ''}"
+            id="showAll">SEMUA GAMBAR</button>
+
+          <button class="${favoriteFilter === 'favorites' ? 'active' : ''}"
+            id="showFavorites">⭐ FAVORIT (${generated.filter(item => item.favorite).length})</button>
+        </div>
+
         ${
           generated.length
             ? `<button class="ghost" id="clearAll"
@@ -178,8 +201,8 @@ function render() {
 
         <div id="gallery" class="gallery">
           ${
-            generated.length
-              ? generated.map((item, index) => `
+            displayedImages.length
+              ? displayedImages.map(item => `
                 <article class="tile">
                   <img
                     src="${escapeHtml(item.imageUrl)}"
@@ -194,9 +217,17 @@ function render() {
                   </small>
 
                   <button
-                    class="gold-btn download-btn"
-                    data-download="${index}"
+                    class="gold-btn"
+                    data-favorite="${item.id}"
                     style="margin-top:12px;"
+                  >
+                    ${item.favorite ? '⭐ HAPUS FAVORIT' : '☆ TAMBAHKAN FAVORIT'}
+                  </button>
+
+                  <button
+                    class="gold-btn download-btn"
+                    data-download="${generated.indexOf(item)}"
+                    style="margin-top:8px;"
                   >
                     DOWNLOAD GAMBAR ↓
                   </button>
@@ -210,7 +241,11 @@ function render() {
                   </button>
                 </article>
               `).join('')
-              : '<div class="empty">Belum ada riwayat gambar.</div>'
+              : `<div class="empty">${
+                  favoriteFilter === 'favorites'
+                    ? 'Belum ada gambar favorit.'
+                    : 'Belum ada riwayat gambar.'
+                }</div>`
           }
         </div>
       </section>
@@ -248,22 +283,29 @@ function render() {
   document.querySelector('#generate').onclick = generate;
 
   document.querySelectorAll('[data-download]').forEach(button => {
-    button.onclick = () => {
-      downloadImage(Number(button.dataset.download));
-    };
+    button.onclick = () => downloadImage(Number(button.dataset.download));
   });
 
   document.querySelectorAll('[data-delete]').forEach(button => {
-    button.onclick = () => {
-      deleteImage(Number(button.dataset.delete));
-    };
+    button.onclick = () => deleteImage(Number(button.dataset.delete));
   });
 
-  const clearButton = document.querySelector('#clearAll');
+  document.querySelectorAll('[data-favorite]').forEach(button => {
+    button.onclick = () => toggleFavorite(Number(button.dataset.favorite));
+  });
 
-  if (clearButton) {
-    clearButton.onclick = clearAllImages;
-  }
+  document.querySelector('#showAll').onclick = () => {
+    favoriteFilter = 'all';
+    render();
+  };
+
+  document.querySelector('#showFavorites').onclick = () => {
+    favoriteFilter = 'favorites';
+    render();
+  };
+
+  const clearButton = document.querySelector('#clearAll');
+  if (clearButton) clearButton.onclick = clearAllImages;
 
   document.querySelector('#authBtn').onclick = () => {
     if (currentUser) {
@@ -331,15 +373,13 @@ async function generate() {
       prompt,
       ratio,
       imageUrl: image.src,
-      blob: null
+      blob: null,
+      favorite: false
     };
 
     try {
       const response = await fetch(image.src);
-
-      if (response.ok) {
-        item.blob = await response.blob();
-      }
+      if (response.ok) item.blob = await response.blob();
     } catch (error) {
       console.log('Penyimpanan file lokal tidak tersedia:', error);
     }
@@ -353,6 +393,7 @@ async function generate() {
         : item.imageUrl
     });
 
+    favoriteFilter = 'all';
     render();
 
     document.querySelector('#status').textContent =
@@ -364,15 +405,13 @@ async function generate() {
       (error.message || 'Terjadi kesalahan.');
 
     btn.disabled = false;
-    btn.innerHTML =
-      `GENERATE ${mode.toUpperCase()} <span>→</span>`;
+    btn.innerHTML = `GENERATE ${mode.toUpperCase()} <span>→</span>`;
   }
 }
 
 // DOWNLOAD IMAGE
 async function downloadImage(index) {
   const item = generated[index];
-
   if (!item) return;
 
   const button = document.querySelector(
@@ -384,15 +423,119 @@ async function downloadImage(index) {
     button.textContent = 'MENYIAPKAN DOWNLOAD...';
 
     const response = await fetch(item.imageUrl);
-
-    if (!response.ok) {
-      throw new Error('Gambar tidak bisa diunduh.');
-    }
+    if (!response.ok) throw new Error('Gambar tidak bisa diunduh.');
 
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
 
     const link = document.createElement('a');
+    link.href = url;
+    link.download = `LS-AI-STUDIO-${Date.now()}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    button.textContent = 'DOWNLOAD BERHASIL ✓';
+
+  } catch (error) {
+    window.open(item.imageUrl, '_blank');
+    button.textContent = 'BUKA GAMBAR';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// HAPUS SATU GAMBAR
+async function deleteImage(id) {
+  const item = generated.find(image => image.id === id);
+  if (!item) return;
+
+  if (!confirm('Yakin ingin menghapus gambar ini?')) return;
+
+  try {
+    await removeImageFromDatabase(id);
+
+    if (item.blob && item.imageUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(item.imageUrl);
+    }
+
+    generated = generated.filter(image => image.id !== id);
+    render();
+
+    document.querySelector('#status').textContent =
+      'Gambar berhasil dihapus dari riwayat.';
+  } catch (error) {
+    alert('Gagal menghapus gambar.');
+  }
+}
+
+// HAPUS SEMUA RIWAYAT
+async function clearAllImages() {
+  if (!generated.length) return;
+
+  if (!confirm('Yakin ingin menghapus SEMUA riwayat gambar?')) return;
+
+  try {
+    await clearImageDatabase();
+
+    generated.forEach(item => {
+      if (item.blob && item.imageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(item.imageUrl);
+      }
+    });
+
+    generated = [];
+    favoriteFilter = 'all';
+    render();
+
+    document.querySelector('#status').textContent =
+      'Semua riwayat gambar berhasil dihapus.';
+  } catch (error) {
+    alert('Gagal menghapus semua riwayat.');
+  }
+}
+
+// INITIALIZE
+async function initialize() {
+  render();
+
+  try {
+    await openDatabase();
+    const savedImages = await loadImages();
+
+    generated = savedImages
+      .sort((a, b) => b.id - a.id)
+      .map(item => ({
+        ...item,
+        favorite: Boolean(item.favorite),
+        imageUrl: item.blob
+          ? URL.createObjectURL(item.blob)
+          : item.imageUrl
+      }));
+
+    render();
+
+    document.querySelector('#status').textContent =
+      'Riwayat gambar berhasil dimuat.';
+  } catch (error) {
+    console.error('Database error:', error);
+
+    document.querySelector('#status').textContent =
+      'Penyimpanan riwayat tidak tersedia.';
+  }
+}
+
+initialize();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .catch(error => console.log(error));
+  });
+}
+ement('a');
     link.href = url;
     link.download = `LS-AI-STUDIO-${Date.now()}.png`;
 
