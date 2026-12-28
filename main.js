@@ -411,8 +411,28 @@ async function generate() {
   }
 
   if (mode === 'video') {
-    status.textContent = 'AI Video belum tersedia.';
+  status.textContent = 'Fitur AI Video sedang disiapkan...';
+
+  if (!window.puter || !window.puter.ai) {
+    status.textContent = 'Puter.js belum berhasil dimuat.';
     return;
+  }
+
+  status.textContent = 'Menghubungkan ke AI Video Puter...';
+
+  try {
+    const video = await window.puter.ai.txt2vid(prompt);
+
+    console.log('Hasil AI Video:', video);
+
+    status.textContent = 'Respons AI Video diterima.';
+
+  } catch (error) {
+    status.textContent =
+      'AI Video gagal: ' + (error.message || 'Terjadi kesalahan.');
+  }
+
+  return;
   }
 
   if (!window.puter || !window.puter.ai) {
