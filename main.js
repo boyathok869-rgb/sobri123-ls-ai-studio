@@ -230,20 +230,10 @@ function render() {
               ? displayedImages.map(item => `
                 <article class="tile">
                   <img
+                    class="result-image"
                     src="${escapeHtml(item.imageUrl)}"
-                    alt="${escapeHtml(item.prompt)}"
-                    style="width:100%;height:auto;border-radius:12px;"
+                    alt="Hasil gambar AI"
                   />
-
-                  
-<img
-  src="${escapeHtml(item.imageUrl)}"
-  alt="${escapeHtml(item.prompt)}"
-  style="width:100%;height:auto;border-radius:12px;"
-/>
-
-<small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
-
 
                   <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
 
@@ -283,10 +273,10 @@ function render() {
       </footer>
     </main>
 
-<div class="image-viewer hidden" id="imageViewer">
-  <button class="close" id="closeViewer">×</button>
-  <img id="zoomedImage" src="" alt="Gambar diperbesar"/>
-</div>
+    <div class="image-viewer hidden" id="imageViewer">
+      <button class="close" id="closeViewer">×</button>
+      <img id="zoomedImage" src="" alt="Gambar diperbesar"/>
+    </div>
 
     <div class="modal hidden" id="modal">
       <div class="modal-card">
@@ -337,24 +327,31 @@ function render() {
     };
   });
 
-// ZOOM GAMBAR
-const viewer = document.querySelector('#imageViewer');
-const zoomedImage = document.querySelector('#zoomedImage');
-const closeViewer = document.querySelector('#closeViewer');
+  // ZOOM GAMBAR
+  const viewer = document.querySelector('#imageViewer');
+  const zoomedImage = document.querySelector('#zoomedImage');
+  const closeViewer = document.querySelector('#closeViewer');
 
-document.querySelectorAll('.tile img').forEach(img => {
-  img.style.cursor = 'zoom-in';
+  document.querySelectorAll('.result-image').forEach(img => {
+    img.style.cursor = 'zoom-in';
 
-  img.addEventListener('click', () => {
-    zoomedImage.src = img.src;
-    viewer.classList.remove('hidden');
+    img.onclick = () => {
+      zoomedImage.src = img.src;
+      viewer.classList.remove('hidden');
+    };
   });
-});
 
-closeViewer.addEventListener('click', () => {
-  viewer.classList.add('hidden');
-  zoomedImage.src = '';
-});
+  closeViewer.onclick = () => {
+    viewer.classList.add('hidden');
+    zoomedImage.src = '';
+  };
+
+  viewer.onclick = event => {
+    if (event.target === viewer) {
+      viewer.classList.add('hidden');
+      zoomedImage.src = '';
+    }
+  };
 
   // FILTER GAMBAR
   document.querySelector('#showAll').onclick = () => {
