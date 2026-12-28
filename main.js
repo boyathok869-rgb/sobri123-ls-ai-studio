@@ -235,7 +235,15 @@ function render() {
                     style="width:100%;height:auto;border-radius:12px;"
                   />
 
-                  <p>${escapeHtml(item.prompt)}</p>
+                  
+<img
+  src="${escapeHtml(item.imageUrl)}"
+  alt="${escapeHtml(item.prompt)}"
+  style="width:100%;height:auto;border-radius:12px;"
+/>
+
+<small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
+
 
                   <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
 
