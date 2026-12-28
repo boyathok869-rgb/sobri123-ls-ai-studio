@@ -337,20 +337,25 @@ function render() {
     };
   });
 
-  // ZOOM GAMBAR
-  document.querySelectorAll('.tile img').forEach(img => {
-    img.style.cursor = 'zoom-in';
+// ZOOM GAMBAR
+const viewer = document.querySelector('#imageViewer');
+const zoomedImage = document.querySelector('#zoomedImage');
+const closeViewer = document.querySelector('#closeViewer');
 
-    img.onclick = () => {
-      document.querySelector('#zoomedImage').src = img.src;
-      document.querySelector('#imageViewer').classList.remove('hidden');
-    };
+document.querySelectorAll('.tile img').forEach(img => {
+  img.style.cursor = 'zoom-in';
+
+  img.addEventListener('click', () => {
+    zoomedImage.src = img.src;
+    viewer.classList.remove('hidden');
   });
+});
 
-  document.querySelector('#closeViewer').onclick = () => {
-    document.querySelector('#imageViewer').classList.add('hidden');
-  };
-  
+closeViewer.addEventListener('click', () => {
+  viewer.classList.add('hidden');
+  zoomedImage.src = '';
+});
+
   // FILTER GAMBAR
   document.querySelector('#showAll').onclick = () => {
     favoriteFilter = 'all';
