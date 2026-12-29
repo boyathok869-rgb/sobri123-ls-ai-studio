@@ -11,7 +11,6 @@ let favoriteFilter = 'all';
 
 const icon = '<span class="brand-mark">LS</span>';
 
-// AMANKAN TEKS
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;',
@@ -29,7 +28,6 @@ function openDatabase() {
 
     request.onupgradeneeded = event => {
       const database = event.target.result;
-
       if (!database.objectStoreNames.contains('images')) {
         database.createObjectStore('images', { keyPath: 'id' });
       }
@@ -46,10 +44,7 @@ function openDatabase() {
 
 function saveImage(item) {
   return new Promise((resolve, reject) => {
-    if (!db) {
-      reject(new Error('Database belum tersedia.'));
-      return;
-    }
+    if (!db) return reject(new Error('Database belum tersedia.'));
 
     const transaction = db.transaction('images', 'readwrite');
     transaction.objectStore('images').put(item);
@@ -71,10 +66,7 @@ function loadImages() {
 
 function removeImageFromDatabase(id) {
   return new Promise((resolve, reject) => {
-    if (!db) {
-      resolve();
-      return;
-    }
+    if (!db) return resolve();
 
     const transaction = db.transaction('images', 'readwrite');
     transaction.objectStore('images').delete(id);
@@ -86,10 +78,7 @@ function removeImageFromDatabase(id) {
 
 function clearImageDatabase() {
   return new Promise((resolve, reject) => {
-    if (!db) {
-      resolve();
-      return;
-    }
+    if (!db) return resolve();
 
     const transaction = db.transaction('images', 'readwrite');
     transaction.objectStore('images').clear();
@@ -104,20 +93,18 @@ async function toggleFavorite(id) {
   const item = generated.find(image => image.id === id);
   if (!item) return;
 
-  const oldValue = Boolean(item.favorite);
-  item.favorite = !oldValue;
+  item.favorite = !item.favorite;
 
   try {
     if (db) await saveImage(item);
-
     render();
 
     document.querySelector('#status').textContent =
       item.favorite
-        ? 'Gambar berhasil ditambahkan ke favorit.'
-        : 'Gambar dihapus dari favorit.';
+        ? 'Berhasil ditambahkan ke favorit.'
+        : 'Berhasil dihapus dari favorit.';
   } catch (error) {
-    item.favorite = oldValue;
+    item.favorite = !item.favorite;
     alert('Gagal menyimpan favorit.');
   }
 }
@@ -150,7 +137,7 @@ function render() {
         <p class="eyebrow">YOUR CREATIVE AI WORKSPACE</p>
         <h1>Wujudkan imajinasimu<span>.</span></h1>
         <p class="muted">
-          Buat gambar dengan bantuan kecerdasan buatan.
+          Buat gambar dan video dengan kecerdasan buatan.
         </p>
       </section>
 
@@ -166,18 +153,22 @@ function render() {
         <label for="prompt">DESKRIPSI KARYA</label>
 
         <textarea id="prompt"
-          placeholder="Contoh: studio musik mewah, pencahayaan emas sinematik..."></textarea>
+          placeholder="Contoh: studio musik mewah dengan pencahayaan emas sinematik..."></textarea>
 
         <div class="controls">
           <div>
             <label for="model">MODEL / LAYANAN</label>
             <select id="model">
-              <option value="puter">Puter.js AI Image</option>
+              ${
+                mode === 'image'
+                  ? '<option value="puter">Puter.js AI Image</option>'
+                  : '<option value="magichour">Magic Hour LTX 2.5</option>'
+              }
             </select>
           </div>
 
           <div>
-            <label for="ratio">RASIO GAMBAR</label>
+            <label for="ratio">RASIO GAMBAR / VIDEO</label>
             <select id="ratio">
               <option value="1:1">1:1 — Persegi</option>
               <option value="16:9">16:9 — YouTube</option>
@@ -186,6 +177,12 @@ function render() {
             </select>
           </div>
         </div>
+
+        ${
+          mode === 'video'
+            ? '<p class="notice">Durasi video: 5 detik · Resolusi: 480p · Audio tidak aktif.</p>'
+            : ''
+        }
 
         <button class="gold-btn" id="generate">
           GENERATE ${mode.toUpperCase()} <span>→</span>
@@ -198,7 +195,7 @@ function render() {
         <div class="section-head">
           <div>
             <p class="eyebrow">YOUR CREATIONS</p>
-            <h2>Riwayat gambar</h2>
+            <h2>Riwayat karya</h2>
           </div>
           <span class="count">${generated.length} item</span>
         </div>
@@ -206,7 +203,7 @@ function render() {
         <div class="tabs" style="margin-bottom:16px;">
           <button id="showAll"
             class="${favoriteFilter === 'all' ? 'active' : ''}">
-            SEMUA GAMBAR
+            SEMUA KARYA
           </button>
 
           <button id="showFavorites"
@@ -229,13 +226,28 @@ function render() {
             displayedImages.length
               ? displayedImages.map(item => `
                 <article class="tile">
-                  <img
-                    class="result-image"
-                    src="${escapeHtml(item.imageUrl)}"
-                    alt="Hasil gambar AI"
-                  />
-
-                  <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
+                  ${
+                    item.type === 'video'
+                      ? `
+                        <video
+                          class="result-video"
+                          src="${escapeHtml(item.videoUrl)}"
+                          controls
+                          playsinline
+                          preload="metadata"
+                          style="width:100%;border-radius:12px;">
+                        </video>
+                        <small>AI VIDEO · ${escapeHtml(item.ratio)}</small>
+                      `
+                      : `
+                        <img
+                          class="result-image"
+                          src="${escapeHtml(item.imageUrl)}"
+                          alt="Hasil gambar AI"
+                        />
+                        <small>AI IMAGE · ${escapeHtml(item.ratio)}</small>
+                      `
+                  }
 
                   <button
                     class="gold-btn"
@@ -246,23 +258,23 @@ function render() {
 
                   <button
                     class="gold-btn download-btn"
-                    data-download="${generated.indexOf(item)}"
+                    data-download="${item.id}"
                     style="margin-top:8px;">
-                    DOWNLOAD GAMBAR ↓
+                    DOWNLOAD ${item.type === 'video' ? 'VIDEO' : 'GAMBAR'} ↓
                   </button>
 
                   <button
                     class="ghost delete-btn"
                     data-delete="${item.id}"
                     style="margin-top:8px;">
-                    HAPUS GAMBAR
+                    HAPUS KARYA
                   </button>
                 </article>
               `).join('')
               : `<div class="empty">${
                   favoriteFilter === 'favorites'
-                    ? 'Belum ada gambar favorit.'
-                    : 'Belum ada riwayat gambar.'
+                    ? 'Belum ada karya favorit.'
+                    : 'Belum ada riwayat karya.'
                 }</div>`
           }
         </div>
@@ -303,45 +315,46 @@ function render() {
     };
   });
 
-  // GENERATE
   document.querySelector('#generate').onclick = generate;
 
   // DOWNLOAD
   document.querySelectorAll('[data-download]').forEach(button => {
     button.onclick = () => {
-      downloadImage(Number(button.dataset.download));
+      const id = Number(button.dataset.download);
+      const index = generated.findIndex(item => item.id === id);
+      if (index < 0) return;
+
+      if (generated[index].type === 'video') {
+        downloadVideo(index);
+      } else {
+        downloadImage(index);
+      }
     };
   });
 
-  // HAPUS SATU GAMBAR
+  // HAPUS
   document.querySelectorAll('[data-delete]').forEach(button => {
-    button.onclick = () => {
-      deleteImage(Number(button.dataset.delete));
-    };
+    button.onclick = () => deleteImage(Number(button.dataset.delete));
   });
 
   // FAVORIT
   document.querySelectorAll('[data-favorite]').forEach(button => {
-    button.onclick = () => {
-      toggleFavorite(Number(button.dataset.favorite));
-    };
+    button.onclick = () => toggleFavorite(Number(button.dataset.favorite));
   });
 
-  // ZOOM GAMBAR
+  // ZOOM
   const viewer = document.querySelector('#imageViewer');
   const zoomedImage = document.querySelector('#zoomedImage');
-  const closeViewer = document.querySelector('#closeViewer');
 
   document.querySelectorAll('.result-image').forEach(img => {
     img.style.cursor = 'zoom-in';
-
     img.onclick = () => {
       zoomedImage.src = img.src;
       viewer.classList.remove('hidden');
     };
   });
 
-  closeViewer.onclick = () => {
+  document.querySelector('#closeViewer').onclick = () => {
     viewer.classList.add('hidden');
     zoomedImage.src = '';
   };
@@ -353,7 +366,7 @@ function render() {
     }
   };
 
-  // FILTER GAMBAR
+  // FILTER
   document.querySelector('#showAll').onclick = () => {
     favoriteFilter = 'all';
     render();
@@ -366,10 +379,7 @@ function render() {
 
   // HAPUS SEMUA
   const clearButton = document.querySelector('#clearAll');
-
-  if (clearButton) {
-    clearButton.onclick = clearAllImages;
-  }
+  if (clearButton) clearButton.onclick = clearAllImages;
 
   // LOGIN DEMO
   document.querySelector('#authBtn').onclick = () => {
@@ -398,7 +408,7 @@ function render() {
   };
 }
 
-// GENERATE IMAGE
+// GENERATE IMAGE DAN VIDEO
 async function generate() {
   const prompt = document.querySelector('#prompt').value.trim();
   const ratio = document.querySelector('#ratio').value;
@@ -410,95 +420,182 @@ async function generate() {
     return;
   }
 
-  if (mode === 'video') {
-  status.textContent = 'Fitur AI Video sedang disiapkan...';
-
-  if (!window.puter || !window.puter.ai) {
-    status.textContent = 'Puter.js belum berhasil dimuat.';
-    return;
-  }
-
-  status.textContent = 'Menghubungkan ke AI Video Puter...';
-
-  try {
-    const video = await window.puter.ai.txt2vid(prompt);
-
-    console.log('Hasil AI Video:', video);
-
-    status.textContent = 'Respons AI Video diterima.';
-
-  } catch (error) {
+  if (mode === 'video' && ratio === '4:5') {
     status.textContent =
-      'AI Video gagal: ' + (error.message || 'Terjadi kesalahan.');
-  }
-
-  return;
-  }
-
-  if (!window.puter || !window.puter.ai) {
-    status.textContent = 'Puter.js belum berhasil dimuat.';
+      'Rasio 4:5 belum didukung untuk video. Pilih 1:1, 16:9, atau 9:16.';
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = 'MEMBUAT GAMBAR...';
-  status.textContent = 'AI sedang membuat gambar...';
+  btn.textContent = mode === 'video'
+    ? 'MEMBUAT VIDEO...'
+    : 'MEMBUAT GAMBAR...';
 
   try {
-    const image = await window.puter.ai.txt2img(prompt, {
-      aspect_ratio: ratio
-    });
+    if (mode === 'video') {
+      // KIRIM PERMINTAAN KE MAGIC HOUR
+      status.textContent = 'Mengirim permintaan ke Magic Hour...';
 
-    if (!image || !image.src) {
-      throw new Error('Gambar tidak berhasil diterima.');
-    }
+      const response = await fetch('/api/generate-video', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          prompt,
+          ratio,
+          duration: 5
+        })
+      });
 
-    const item = {
-      id: Date.now(),
-      prompt,
-      ratio,
-      imageUrl: image.src,
-      blob: null,
-      favorite: false
-    };
+      const result = await response.json();
 
-    // SIMPAN FILE GAMBAR JIKA BISA
-    try {
-      const response = await fetch(image.src);
-
-      if (response.ok) {
-        item.blob = await response.blob();
+      if (!response.ok || !result.projectId) {
+        throw new Error(result.error || 'Gagal mengirim permintaan video.');
       }
-    } catch (error) {
-      console.log('Blob tidak dapat disimpan:', error);
-    }
 
-    // SIMPAN RIWAYAT
-    if (db) {
+      const projectId = result.projectId;
+
+      status.textContent =
+        `Video sedang diproses. ID: ${projectId}. Jangan tutup halaman.`;
+
+      // PERIKSA STATUS VIDEO
+      let videoUrl = null;
+      let completed = false;
+
+      for (let attempt = 0; attempt < 120; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 5000));
+
+        status.textContent =
+          `Magic Hour sedang membuat video... (${attempt + 1}/120)`;
+
+        const checkResponse = await fetch('/api/video-status', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ projectId })
+        });
+
+        const check = await checkResponse.json();
+
+        if (!checkResponse.ok) {
+          throw new Error(check.error || 'Gagal memeriksa status video.');
+        }
+
+        if (check.status === 'complete') {
+          videoUrl = check.downloads?.[0]?.url;
+
+          if (!videoUrl) {
+            throw new Error('Video selesai tetapi alamat download tidak ditemukan.');
+          }
+
+          completed = true;
+          break;
+        }
+
+        if (
+          check.status === 'error' ||
+          check.status === 'canceled'
+        ) {
+          const message = typeof check.error === 'object'
+            ? check.error?.message
+            : check.error;
+
+          throw new Error(message || 'Proses video gagal.');
+        }
+      }
+
+      if (!completed) {
+        throw new Error(
+          'Proses video belum selesai setelah 10 menit. Coba periksa lagi nanti.'
+        );
+      }
+
+      // SIMPAN RIWAYAT VIDEO
+      const item = {
+        id: Date.now(),
+        type: 'video',
+        prompt,
+        ratio,
+        projectId,
+        videoUrl,
+        favorite: false
+      };
+
+      if (db) await saveImage(item);
+
+      generated.unshift(item);
+      favoriteFilter = 'all';
+      render();
+
+      document.querySelector('#status').textContent =
+        'Video berhasil dibuat!';
+
+    } else {
+      // PUTER AI IMAGE
+      if (!window.puter || !window.puter.ai) {
+        throw new Error('Puter.js belum berhasil dimuat.');
+      }
+
+      status.textContent = 'AI sedang membuat gambar...';
+
+      const image = await window.puter.ai.txt2img(prompt, {
+        aspect_ratio: ratio
+      });
+
+      if (!image || !image.src) {
+        throw new Error('Gambar tidak berhasil diterima.');
+      }
+
+      const item = {
+        id: Date.now(),
+        type: 'image',
+        prompt,
+        ratio,
+        imageUrl: image.src,
+        blob: null,
+        favorite: false
+      };
+
+      // SIMPAN FILE GAMBAR
       try {
-        await saveImage(item);
+        const response = await fetch(image.src);
+        if (response.ok) item.blob = await response.blob();
       } catch (error) {
-        console.log('Riwayat tidak dapat disimpan:', error);
+        console.log('Blob tidak dapat disimpan:', error);
       }
+
+      if (db) {
+        try {
+          await saveImage(item);
+        } catch (error) {
+          console.log('Riwayat tidak dapat disimpan:', error);
+        }
+      }
+
+      generated.unshift({
+        ...item,
+        imageUrl: item.blob
+          ? URL.createObjectURL(item.blob)
+          : item.imageUrl
+      });
+
+      favoriteFilter = 'all';
+      render();
+
+      document.querySelector('#status').textContent =
+        'Gambar berhasil dibuat!';
     }
-
-    generated.unshift({
-      ...item,
-      imageUrl: item.blob
-        ? URL.createObjectURL(item.blob)
-        : item.imageUrl
-    });
-
-    favoriteFilter = 'all';
-    render();
-
-    document.querySelector('#status').textContent =
-      'Gambar berhasil dibuat!';
 
   } catch (error) {
-    document.querySelector('#status').textContent =
-      'Gagal membuat gambar: ' +
-      (error.message || 'Terjadi kesalahan.');
+    console.error('Generate error:', error);
+
+    const currentStatus = document.querySelector('#status');
+    if (currentStatus) {
+      currentStatus.textContent =
+        'Gagal: ' + (error.message || 'Terjadi kesalahan.');
+    }
 
   } finally {
     const currentButton = document.querySelector('#generate');
@@ -517,7 +614,7 @@ async function downloadImage(index) {
   if (!item) return;
 
   const button = document.querySelector(
-    `[data-download="${index}"]`
+    `[data-download="${item.id}"]`
   );
 
   if (!button) return;
@@ -530,11 +627,7 @@ async function downloadImage(index) {
 
     if (!blob) {
       const response = await fetch(item.imageUrl);
-
-      if (!response.ok) {
-        throw new Error('Gambar tidak bisa diunduh.');
-      }
-
+      if (!response.ok) throw new Error('Gambar tidak bisa diunduh.');
       blob = await response.blob();
     }
 
@@ -549,7 +642,6 @@ async function downloadImage(index) {
     link.remove();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-
     button.textContent = 'DOWNLOAD BERHASIL ✓';
 
   } catch (error) {
@@ -561,29 +653,72 @@ async function downloadImage(index) {
   }
 }
 
-// HAPUS SATU GAMBAR
+// DOWNLOAD VIDEO
+async function downloadVideo(index) {
+  const item = generated[index];
+  if (!item || !item.videoUrl) return;
+
+  const button = document.querySelector(
+    `[data-download="${item.id}"]`
+  );
+
+  if (!button) return;
+
+  try {
+    button.disabled = true;
+    button.textContent = 'MENYIAPKAN VIDEO...';
+
+    const response = await fetch(item.videoUrl);
+
+    if (!response.ok) {
+      throw new Error('Video tidak bisa diunduh.');
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `LS-AI-STUDIO-${Date.now()}.mp4`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    button.textContent = 'DOWNLOAD BERHASIL ✓';
+
+  } catch (error) {
+    window.open(item.videoUrl, '_blank');
+    button.textContent = 'BUKA VIDEO';
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// HAPUS SATU KARYA
 async function deleteImage(id) {
   const item = generated.find(image => image.id === id);
   if (!item) return;
 
-  if (!confirm('Yakin ingin menghapus gambar ini?')) return;
+  if (!confirm('Yakin ingin menghapus karya ini?')) return;
 
   try {
     await removeImageFromDatabase(id);
 
-    if (item.imageUrl.startsWith('blob:')) {
+    if (item.imageUrl?.startsWith('blob:')) {
       URL.revokeObjectURL(item.imageUrl);
     }
 
     generated = generated.filter(image => image.id !== id);
 
     render();
-
     document.querySelector('#status').textContent =
-      'Gambar berhasil dihapus dari riwayat.';
+      'Karya berhasil dihapus.';
 
   } catch (error) {
-    alert('Gagal menghapus gambar.');
+    alert('Gagal menghapus karya.');
   }
 }
 
@@ -591,7 +726,7 @@ async function deleteImage(id) {
 async function clearAllImages() {
   if (!generated.length) return;
 
-  if (!confirm('Yakin ingin menghapus SEMUA riwayat gambar?')) {
+  if (!confirm('Yakin ingin menghapus SEMUA riwayat karya?')) {
     return;
   }
 
@@ -599,7 +734,7 @@ async function clearAllImages() {
     await clearImageDatabase();
 
     generated.forEach(item => {
-      if (item.imageUrl.startsWith('blob:')) {
+      if (item.imageUrl?.startsWith('blob:')) {
         URL.revokeObjectURL(item.imageUrl);
       }
     });
@@ -608,9 +743,8 @@ async function clearAllImages() {
     favoriteFilter = 'all';
 
     render();
-
     document.querySelector('#status').textContent =
-      'Semua riwayat gambar berhasil dihapus.';
+      'Semua riwayat berhasil dihapus.';
 
   } catch (error) {
     alert('Gagal menghapus semua riwayat.');
@@ -630,32 +764,5 @@ async function initialize() {
       .sort((a, b) => b.id - a.id)
       .map(item => ({
         ...item,
-        favorite: Boolean(item.favorite),
-        imageUrl: item.blob
-          ? URL.createObjectURL(item.blob)
-          : item.imageUrl
-      }));
-
-    render();
-
-    document.querySelector('#status').textContent =
-      'Riwayat gambar berhasil dimuat.';
-
-  } catch (error) {
-    console.error('Database error:', error);
-
-    document.querySelector('#status').textContent =
-      'Penyimpanan riwayat tidak tersedia.';
-  }
-}
-
-initialize();
-
-// SERVICE WORKER
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .catch(error => console.log(error));
-  });
-}
+        type: item.type || 'image',
+      
